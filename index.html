@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Sistema de Gestão de Compras</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    font-family: Arial;
+    background: #0f172a;
+    color: #e5e7eb;
+    text-align: center;
+    margin: 0;
+}
+
+/* LOGIN */
+.login {
+    position: fixed;
+    width: 100%;
+    height: 100%;
+    background: #020617;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.login-box {
+    background: #1e293b;
+    padding: 30px;
+    border-radius: 10px;
+}
+
+.login input {
+    display: block;
+    margin: 10px auto;
+    padding: 10px;
+}
+
+/* SISTEMA */
+.container {
+    max-width: 1300px;
+    margin: auto;
+    background: #1e293b;
+    padding: 20px;
+    border-radius: 10px;
+    display: none;
+}
+
+button, select {
+    padding: 10px;
+    margin: 10px;
+    border-radius: 5px;
+    border: none;
+}
+
+button {
+    background: #22c55e;
+    color: white;
+    cursor: pointer;
+}
+
+/* TABELA */
+.table-container {
+    max-height: 400px;
+    overflow-y: auto;
+    margin-top: 20px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+}
+
+th, td {
+    border: 1px solid #ccc;
+    padding: 6px;
+}
+
+th {
+    background: #334155;
+    position: sticky;
+    top: 0;
+}
+
+/* DASHBOARD MINI */
+.dashboard {
+    position: fixed;
+    bottom: 70px;
+    right: 10px;
+    width: 260px;
+    height: 200px;
+    background: #020617;
+    padding: 10px;
+    border-radius: 10px;
+    z-index: 999;
+    overflow: hidden;
+}
+
+/* BOTÃO SAIR */
+.sair {
+    background: #ef4444;
+    font-weight: bold;
+    position: absolute;
+    top: 5px;
+    right: 5px;
+}
+
+/* RODAPÉ */
+footer {
+    position: fixed;
+    bottom: 0;
+    width: 100%;
+    background: #020617;
+    color: #22c55e;
+    padding: 10px;
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div class="login" id="login">
+    <div class="login-box">
+        <h2>🔐 Login</h2>
+        <input type="text" id="user" placeholder="Usuário">
+        <input type="password" id="pass" placeholder="Senha">
+        <button onclick="logar()">Entrar</button>
+    </div>
+</div>
+
+<!-- SISTEMA -->
+<div class="container" id="sistema">
+
+    <h2>⚡Simulador Sistema de Gestão de Compras - AZSOS</h2>
+
+    <button onclick="gerarProdutos()">Gerar 150 Produtos</button>
+    <button onclick="calcularABC()">Calcular Curva ABC</button>
+    <button onclick="abrirDashboard()">📊 Expandir Dashboard</button>
+
+    <br>
+
+    <label>Filtrar Classe:</label>
+    <select onchange="filtrarClasse(this.value)">
+        <option value="TODOS">Todos</option>
+        <option value="A">Classe A</option>
+        <option value="B">Classe B</option>
+        <option value="C">Classe C</option>
+    </select>
+
+    <div class="table-container">
+        <table id="tabela">
+            <thead>
+                <tr>
+                    <th>Produto Técnico</th>
+                    <th>Estoque</th>
+                    <th>Custo</th>
+                    <th>Consumo Mês 1</th>
+                    <th>Consumo Mês 2</th>
+                    <th>Consumo Médio</th>
+                    <th>Valor Total</th>
+                    <th>Classe ABC</th>
+                    <th>Responsável Compra</th>
+                    <th>Solicitante</th>
+                    <th>Data Compra</th>
+                    <th>Previsão Entrega</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+</div>
+
+<!-- DASHBOARD -->
+<div class="dashboard" id="dashboard">
+    <button class="sair" onclick="fecharDashboard()">❌</button>
+    <canvas id="graficoABC"></canvas>
+</div>
+
+<footer>
+    Desenvolvido por JÉFFERSON AZEVEDO
+</footer>
+
+<script>
+
+let produtos = [];
+let produtosFiltrados = [];
+let grafico;
+
+/* LOGIN */
+function logar(){
+    let u = document.getElementById("user").value;
+    let p = document.getElementById("pass").value;
+
+    if(u === "admin" && p === "1234"){
+        document.getElementById("login").style.display = "none";
+        document.getElementById("sistema").style.display = "block";
+    } else {
+        alert("Login inválido!");
+    }
+}
+
+/* DADOS */
+const nomesTecnicos = [
+"Disjuntor Tripolar 100A Curva C","Cabo Flexível 6mm² 750V",
+"Contator 220V 25A","Relé Térmico 9-13A","CLP Siemens S7-1200",
+"IHM 7\" Touch Screen","Fusível NH 100A","Tomada Industrial 32A",
+"Interruptor Bipolar 20A","Fonte Chaveada 24V 10A","Transformador 220/380V",
+"Sensor Indutivo PNP","Motor Elétrico 3CV","Inversor de Frequência 2CV",
+"Lâmpada LED 20W","Barramento de Cobre 10mm","Conector Wago 3 vias",
+"Terminal Ilhós 2,5mm","Painel Elétrico IP54","Ventilador 220V"
+];
+
+const pessoas = [
+"João Silva","Maria Souza","Carlos Lima","Ana Costa",
+"Pedro Rocha","Fernanda Alves","Lucas Martins",
+"Juliana Ferreira","Bruno Santos","Patrícia Gomes"
+];
+
+/* GERAR PRODUTOS COMPLETO */
+function gerarProdutos(){
+    produtos = [];
+
+    for(let i=1;i<=150;i++){
+        let estoque = Math.floor(Math.random()*200)+10;
+        let custo = Math.floor(Math.random()*500)+50;
+        let consumo1 = Math.floor(Math.random()*100);
+        let consumo2 = Math.floor(Math.random()*100);
+
+        let consumoMedio = (consumo1 + consumo2)/2;
+        let valorTotal = estoque * custo;
+
+        let dataCompra = new Date();
+        dataCompra.setDate(dataCompra.getDate() - Math.floor(Math.random()*30));
+
+        let dataEntrega = new Date(dataCompra);
+        dataEntrega.setDate(dataEntrega.getDate() + Math.floor(Math.random()*10)+2);
+
+        produtos.push({
+            nome: nomesTecnicos[Math.floor(Math.random()*nomesTecnicos.length)] + " - Lote " + i,
+            estoque,
+            custo,
+            consumo1,
+            consumo2,
+            consumoMedio,
+            valorTotal,
+            classe:"",
+            responsavelCompra: pessoas[Math.floor(Math.random()*pessoas.length)],
+            solicitante: pessoas[Math.floor(Math.random()*pessoas.length)],
+            dataCompra,
+            dataEntrega
+        });
+    }
+
+    produtosFiltrados = produtos;
+    atualizarTabela();
+}
+
+/* FORMATAR DATA */
+function formatarData(d){
+    return d.toLocaleDateString("pt-BR");
+}
+
+/* TABELA */
+function atualizarTabela(){
+    let tbody = document.querySelector("#tabela tbody");
+    tbody.innerHTML = "";
+
+    produtosFiltrados.forEach(p=>{
+        tbody.innerHTML += `
+        <tr>
+            <td>${p.nome}</td>
+            <td>${p.estoque}</td>
+            <td>${p.custo}</td>
+            <td>${p.consumo1}</td>
+            <td>${p.consumo2}</td>
+            <td>${p.consumoMedio.toFixed(1)}</td>
+            <td>${p.valorTotal.toFixed(2)}</td>
+            <td>${p.classe}</td>
+            <td>${p.responsavelCompra}</td>
+            <td>${p.solicitante}</td>
+            <td>${formatarData(p.dataCompra)}</td>
+            <td>${formatarData(p.dataEntrega)}</td>
+        </tr>`;
+    });
+}
+
+/* CURVA ABC */
+function calcularABC(){
+    let total = produtos.reduce((s,p)=>s+p.valorTotal,0);
+    produtos.sort((a,b)=>b.valorTotal-a.valorTotal);
+
+    let acum=0;
+
+    produtos.forEach(p=>{
+        let perc = (p.valorTotal/total)*100;
+        acum+=perc;
+
+        if(acum<=80) p.classe="A";
+        else if(acum<=95) p.classe="B";
+        else p.classe="C";
+    });
+
+    atualizarTabela();
+    gerarGrafico();
+}
+
+/* FILTRO */
+function filtrarClasse(c){
+    produtosFiltrados = c==="TODOS"?produtos:produtos.filter(p=>p.classe===c);
+    atualizarTabela();
+}
+
+/* DASHBOARD */
+function abrirDashboard(){
+    let d = document.getElementById("dashboard");
+    d.style.width="70%";
+    d.style.height="auto";
+    d.style.top="50%";
+    d.style.left="50%";
+    d.style.transform="translate(-50%,-50%)";
+}
+
+function fecharDashboard(){
+    let d = document.getElementById("dashboard");
+    d.style.width="260px";
+    d.style.height="200px";
+    d.style.bottom="70px";
+    d.style.right="10px";
+    d.style.top="";
+    d.style.left="";
+    d.style.transform="";
+}
+
+/* GRÁFICO */
+function gerarGrafico(){
+    if(grafico) grafico.destroy();
+
+    let total = produtos.reduce((s,p)=>s+p.valorTotal,0);
+    let acum=0;
+    let labels=[],dados=[];
+
+    produtos.forEach((p,i)=>{
+        acum+=(p.valorTotal/total)*100;
+        labels.push(i+1);
+        dados.push(acum.toFixed(2));
+    });
+
+    grafico = new Chart(graficoABC,{
+        type:'line',
+        data:{labels:labels,datasets:[{data:dados}]}
+    });
+}
+
+</script>
+
+</body>
+</html>
